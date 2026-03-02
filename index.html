@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NaturoBD Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-green-50 to-emerald-50">
+    <div class="flex flex-col h-screen">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-green-600 to-emerald-600 text-white p-4 shadow-lg">
+            <div class="max-w-4xl mx-auto flex items-center gap-3">
+                <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center">
+                    <span class="text-2xl">🌿</span>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold">NaturoBD Assistant</h1>
+                    <p class="text-sm text-green-100">AI-Powered • Natural & Organic Products</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Messages -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4">
+            <div class="max-w-4xl mx-auto space-y-4">
+                <div class="flex gap-3">
+                    <div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center flex-shrink-0">
+                        <span class="text-white text-sm">🤖</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-lg shadow-md rounded-bl-none">
+                        আসসালামু আলাইকুম! Welcome to NaturoBD 🌿<br>How can I help you today?
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input -->
+        <div class="border-t bg-white p-4">
+            <div class="max-w-4xl mx-auto flex gap-2">
+                <input 
+                    type="text" 
+                    id="user-input"
+                    placeholder="Ask about products, delivery, prices..."
+                    class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                    onkeypress="if(event.key==='Enter') sendMessage()"
+                />
+                <button 
+                    onclick="sendMessage()"
+                    class="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition-colors">
+                    Send
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let conversationHistory = [];
+
+        function addMessage(role, content) {
+            const messagesDiv = document.getElementById('chat-messages');
+            const messageContainer = messagesDiv.querySelector('.space-y-4');
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `flex gap-3 ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+            
+            if (role === 'bot') {
+                messageDiv.innerHTML = `
+                    <div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center flex-shrink-0">
+                        <span class="text-white text-sm">🤖</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-lg shadow-md rounded-bl-none max-w-lg whitespace-pre-line">
+                        ${content}
+                    </div>
+                `;
+            } else {
+                messageDiv.innerHTML = `
+                    <div class="bg-green-600 text-white p-3 rounded-lg rounded-br-none max-w-lg">
+                        ${content}
+                    </div>
+                    <div class="w-8 h-8 bg-gray-600 rounded-full flex items-center justify-center flex-shrink-0">
+                        <span class="text-white text-sm">👤</span>
+                    </div>
+                `;
+            }
+            
+            messageContainer.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('user-input');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            // Add user message
+            addMessage('user', message);
+            input.value = '';
+            
+            // Show loading
+            const loadingDiv = document.createElement('div');
+            loadingDiv.id = 'loading';
+            loadingDiv.className = 'flex gap-3';
+            loadingDiv.innerHTML = `
+                <div class="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center">
+                    <span class="text-white text-sm">🤖</span>
+                </div>
+                <div class="bg-white p-3 rounded-lg shadow-md">
+                    <div class="flex gap-1">
+                        <div class="w-2 h-2 bg-green-600 rounded-full animate-bounce"></div>
+                        <div class="w-2 h-2 bg-green-600 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                        <div class="w-2 h-2 bg-green-600 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+                    </div>
+                </div>
+            `;
+            document.querySelector('.space-y-4').appendChild(loadingDiv);
+            
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        message: message,
+                        history: conversationHistory
+                    })
+                });
+                
+                const data = await response.json();
+                
+                // Remove loading
+                document.getElementById('loading').remove();
+                
+                // Add bot response
+                addMessage('bot', data.response);
+                
+                // Update history
+                conversationHistory.push(
+                    { role: 'user', content: message },
+                    { role: 'assistant', content: data.response }
+                );
+                
+                // Keep only last 6 messages
+                if (conversationHistory.length > 12) {
+                    conversationHistory = conversationHistory.slice(-12);
+                }
+                
+            } catch (error) {
+                document.getElementById('loading').remove();
+                addMessage('bot', 'দুঃখিত, সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+            }
+        }
+    </script>
+</body>
+</html>
